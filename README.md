@@ -10,6 +10,19 @@ real bank integration or production deployment.
 
 ## Verified MVP and demo
 
+The optional local Airflow 3.4.0 DAG runs three finite tasks on a Celery worker:
+`publish_batch → consume_batch → analyze_and_report`. A manual trigger supplies a
+new batch UUID and a customer count. The broker stays up between runs. Each run
+has a dedicated Kafka topic, consumer group, DuckDB file and CSV snapshot.
+Deployment, trigger commands, reconciliation and recovery are in the
+[Airflow runbook](infra/airflow/README.md).
+
+The release acceptance run reconciled 20 acknowledged events to 20 unique
+DuckDB rows across five sessions, with Kafka consumer lag zero, 15 passing
+quality checks and seven verified CSVs. All 83 application tests passed on
+Windows and in the worker. Twelve additional worker tests exercised the DAG
+with mocked subprocesses.
+
 **Kafka-based event ingestion with validated persistence and batch SQL analytics.**
 On 2026-11-10, 83 automated tests passed in both the existing environment and a
 fresh Python environment. Live Kafka crash/replay tests passed, and four dashboard
@@ -82,11 +95,15 @@ first-time Docker installation/image download and remote Git clone were not test
 |---|---|
 | Simulation, validation, ingestion and tests | Python 3.11; standard-library unittest |
 | Event transport | Apache Kafka 4.3.1 in Docker Compose; confluent-kafka client |
+| Optional local orchestration | Apache Airflow 3.4.0, CeleryExecutor, manual trigger |
 | Persistence and SQL | DuckDB; pinned packages in requirements.txt |
 | Presentation | CSV snapshots and Tableau Desktop 2026.1 |
 
 ```mermaid
 flowchart LR
+    A[Manual Airflow DAG on Docker] -. publish_batch .-> P
+    A -. consume_batch .-> C
+    A -. analyze_and_report .-> S
     G[Synthetic journeys] --> P[Python producer]
     P --> K[Kafka]
     K --> C[Python consumer and validation]
@@ -120,6 +137,13 @@ The MVP uses **batch ingestion followed by analytics**: finish consuming a batch
 stop the consumer so it releases the database, then run the read-only reports.
 Separate processes should not try to read the DuckDB file while the consumer has
 it open for writing. The Tableau workbook uses exported snapshots.
+
+Airflow passes the broker-acknowledged count through XCom to bound consumption.
+The consumer commits each Kafka offset after its DuckDB transaction. The last
+task runs strict SQL quality checks, then checks the batch ID, source database,
+file set, SHA-256, headers and row counts in the export manifest before success.
+Tableau packaging remains a separate step. Spark Structured Streaming is a
+possible later experiment if continuous event-time analysis becomes a requirement.
 
 | Capability | Current state |
 |---|---|

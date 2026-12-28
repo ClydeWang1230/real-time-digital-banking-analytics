@@ -1,0 +1,8 @@
+FROM apache/airflow:3.4.0
+
+RUN python -m pip install --no-cache-dir \
+    "apache-airflow==3.4.0" \
+    "confluent-kafka==2.15.1" \
+    "duckdb==1.5.5"
+
+COPY worker_entrypoint.py /opt/banking-worker/worker_entrypoint.py

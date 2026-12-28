@@ -1,0 +1,22 @@
+services:
+  airflow-worker:
+    image: banking-airflow-worker:3.4.0
+    build:
+      context: ${BANKING_PROJECT_DIR:?Set BANKING_PROJECT_DIR}/infra/airflow
+      dockerfile: Dockerfile.banking-worker
+    entrypoint: ["/usr/bin/dumb-init", "--", "python", "-B", "/opt/banking-worker/worker_entrypoint.py"]
+    environment:
+      BANKING_KAFKA_BOOTSTRAP_SERVERS: localhost:9092
+      BANKING_DB_PATH: /var/opt/banking/db/airflow_demo.duckdb
+    volumes:
+      - type: bind
+        source: ${BANKING_PROJECT_DIR:?Set BANKING_PROJECT_DIR}
+        target: /opt/banking
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${BANKING_WORKER_DATA_DIR:?Set BANKING_WORKER_DATA_DIR}
+        target: /var/opt/banking
+        bind:
+          create_host_path: false
